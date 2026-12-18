@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Hillweather</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M2 27 12 9l5 8 4-6 9 16z' fill='%23257de0'/></svg>">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><svg viewBox="0 0 32 24" aria-hidden="true"><path d="M1 23 12 4l5 8 4-6 10 17z"/></svg><h1>Hillweather</h1></div>
+  <nav role="tablist" aria-label="Views">
+    <button role="tab" data-tab="outlook">Outlook</button>
+    <button role="tab" data-tab="short">Next 6 days</button>
+    <button role="tab" data-tab="valleys">Valleys</button>
+    <button role="tab" data-tab="longrange">Long range forecaster</button>
+    <button role="tab" data-tab="blocking">Blocking highs</button>
+    <button role="tab" data-tab="seasons">Seasons</button>
+  </nav>
+  <p id="updated"></p>
+</header>
+<main>
+  <p id="stale" class="notice" hidden></p>
+
+  <section id="outlook" role="tabpanel">
+    <div id="headline" class="headline"></div>
+    <div class="split">
+      <div class="card">
+        <div class="cardhead"><h2 id="omapTitle"></h2><div class="seg" id="ometric"></div></div>
+        <div id="omap" class="map"></div>
+        <label class="slider"><span class="sr">Day</span><input type="range" id="oday" min="0" max="14" value="0"></label>
+        <div id="olegend"></div>
+      </div>
+      <div class="card">
+        <h2>Every area, next 15 days</h2>
+        <p class="sub">Chance of a day rated Good or better. Choose an area for detail.</p>
+        <div id="ogrid" class="scroll"></div>
+      </div>
+    </div>
+    <div class="card" id="oregion"></div>
+    <div class="card">
+      <h2>Weeks 2 to 6: settled weather</h2>
+      <p class="sub">Expected settled days per week (high pressure, little rain, no gales). This is a broad steer, not a daily forecast, and it says nothing about cloud on the tops.</p>
+      <div id="oext" class="scroll"></div>
+    </div>
+    <details class="card"><summary>How this works</summary>
+      <p>The European Centre (ECMWF) runs its model 51 times from slightly different starting points. Small errors in the starting state grow roughly exponentially, so by about day 10 the runs have spread across many plausible weather patterns. We rate each day on each hill in every run, then count. "60%" means about 31 of the 51 runs produced a Good day, and an area's day counts when at least half its listed summits qualify.</p>
+      <p>Because each run is a complete, internally consistent future, we can also count <em>spells</em>: the share of runs with, say, four or more good days in a week. Multiplying daily probabilities together would get that wrong, because good days cluster.</p>
+      <p><strong>Each day is rated on its best six hours of daylight.</strong> Cloud, wind and showers must all be right in the same stretch. <strong>Good</strong> means the summit is out of cloud for at least half of it, steady wind stays under 30 mph and gusts under 50, with under 15 mm of rain over the day. <strong>Excellent</strong> needs 75% clear, steady wind under 20 mph, gusts under 35 and little rain. <strong>Passable</strong> allows steady wind up to 40 mph and gusts up to 60. <strong>Write-off</strong> means anything windier, very heavy rain, thunder or a blizzard. The Next 6 days tab explains where the wind limits come from.</p>
+      <p><strong>Limits.</strong> The model's grid is about 25 km, so it smooths out individual hills and misses some of the cloud that forms as air is pushed up them. We correct for both using a year of readings from mountain weather stations. Those corrections were measured on forecasts a few hours ahead, and the percentages themselves haven't been checked at longer range, so treat them mainly as a way of comparing places and dates. After about day 10, expect them to drift towards the seasonal average.</p>
+    </details>
+  </section>
+
+  <section id="short" role="tabpanel" hidden>
+    <div class="seg days" id="sdays"></div>
+    <div class="split">
+      <div class="card"><div class="cardhead"><h2>Hill by hill</h2><div class="seg" id="smetric"></div></div>
+        <div id="smap" class="map tall"></div><div id="slegend"></div></div>
+      <div class="card" id="hill"></div>
+    </div>
+    <details class="card"><summary>How this works</summary>
+      <p>Forecast models store the atmosphere on pressure levels, such as 850 hPa, which is roughly 1,400 m up. We read cloud, wind and temperature at seven levels and interpolate to each summit's surveyed height. The models' cloud can't be taken at face value, so we compared a year of archived forecasts with humidity readings at four Scottish mountain weather stations. When the model showed 22% cloud at summit height, the real summit was in cloud half the time. We turn each hour's cloud cover into that measured chance, then average over the best six hours.</p>
+      <p><strong>The wind rule.</strong> We rate each day on its best six-hour stretch of daylight, using steady wind and gusts together:</p>
+      <div class="scroll"><table class="hours"><thead><tr><th></th><th>Steady wind</th><th>Gusts</th></tr></thead><tbody><tr><td>Excellent</td><td>under 20 mph</td><td>under 35 mph</td></tr><tr><td>Good</td><td>under 30 mph</td><td>under 50 mph</td></tr><tr><td>Passable</td><td>under 40 mph</td><td>under 60 mph</td></tr></tbody></table></div>
+      <p>The limits are our judgement, based on two guides. <a href="https://mwis.org.uk/blog/post/wind-graphics">MWIS</a> says wind above 20 to 25 mph affects balance, above 30 to 35 is very strenuous, and above 40 to 50 is difficult, with gusts that may blow you over. The <a href="https://weather.metoffice.gov.uk/guides/mountain/forecast">Met Office</a> sets its mountain gale hazard at consistent gusts above 50 mph. They suit broad hills. <strong>On a narrow ridge or a scramble, take about 10 mph off each.</strong> If it gets much windier outside the best six hours, the summary says so. Thunder at any point in daylight makes a day a Write-off.</p>
+      <p><strong>How good is it?</strong> Predicting each station from the other three, it called 78% to 88% of days correctly (clear for at least half the day, or not). On days it gave at least 75% clear, the real tops were clear 79% to 97% of the time. This tests forecasts for the first few hours, and skill falls with each day ahead.</p>
+      <p><strong>The overall rating</strong> combines two forecasts. One is detailed, with a grid of a few kilometres over Britain. The other is 51 runs of a coarser model, which show what else could happen. We pool all the possibilities, and the rating is the one in the middle. The detailed forecast has 80% of the weight today, falling to 20% on day 6. Those weights are our judgement, not a measurement.</p>
+      <p><strong>Confidence</strong> is the chance that the day falls on the side of Good the rating says: high is 80% or more, medium 60% to 80%.</p>
+      <p><strong>Clear tops and sunshine measure different things.</strong> A clear top means the summit itself isn't in cloud, so you should get views. Sunshine also needs no thick cloud anywhere above. A grey day with cloud at 2,000 m or higher gives clear tops and no sun. We checked that this combination is real: over a year at the four stations, in hours when the forecast had a mostly clear top but no sun, it put the chance of being in cloud at 16%, and the station was in cloud 20% of the time.</p>
+      <p><strong>Sunshine.</strong> Models count far too much of it. We scale it to match monthly records from nine Met Office stations. It applies to lower ground rather than the summit.</p>
+      <p><strong>Snow lying</strong> is our own running estimate. The models smooth the hills so much that they show bare ground on Ben Nevis in midwinter, and satellites confuse cloud with snow in December light. So at every 100 m of height we add precipitation that falls as snow, and melt 2.5 mm of water a day for each degree above freezing. It starts from bare ground in mid-September and ignores drifting. Where snow lies has been checked against satellite-based maps (see the Valleys tab). How deep it is hasn't.</p>
+      <p><strong>Cloud inversions.</strong> Air sinking under high pressure warms as it's compressed, which can leave a warm lid above cooler, cloudy air. If the lid sits below the summit, you stand above a sea of cloud. If it sits at summit height, you get days of grey murk.</p>
+      <p><strong>Wind figures</strong> come from measurements. We took the strongest gust and the strongest steady wind recorded each day at four Scottish mountain stations over a year, and matched it to the model's wind at that height. A model wind of 27 mph, for example, came with a typical steady wind of 29 mph and gusts of 41. Few hills have instruments, so every hill uses the same curve. On the middle 80% of days the real gust was between 23% below and 27% above it, and we carry that spread into the rating. We also tried the model's own gust forecast, but it was less accurate. Ridges and cols can be much windier. Predicting each station from the other three, the detailed forecast was right on 85% to 89% of days about whether there'd be a six-hour stretch within the limits for Good. The 51 runs managed 82% to 89%. The sheltered side for camping is simply the side facing away from the wind.</p>
+      <p><strong>Always check a human forecast before you go:</strong> <a href="https://www.mwis.org.uk/forecasts">MWIS</a>, the <a href="https://www.metoffice.gov.uk/weather/specialist-forecasts/mountain">Met Office mountain forecast</a> and, in winter, the <a href="https://www.sais.gov.uk/">Scottish Avalanche Information Service</a>.</p>
+    </details>
+  </section>
+
+  <section id="valleys" role="tabpanel" hidden>
+    <div id="vhead" class="headline"></div>
+    <div class="seg days" id="vdays"></div>
+    <div class="split">
+      <div class="card"><div class="cardhead"><h2>Valley weather</h2><div class="seg" id="vmetric"></div></div>
+        <div id="vmap" class="map tall"></div><div id="vlegend"></div></div>
+      <div class="stacked"><div class="card"><h2 id="vgridTitle"></h2><p class="sub" id="vgridSub"></p><div id="vgrid" class="scroll"></div></div>
+        <div class="card" id="vplace"></div></div>
+    </div>
+    <details class="card"><summary>How this works</summary>
+      <p>This tab covers 44 towns and villages below the hills, for low-level walks, travel and days when the tops aren't worth it. Use the Next 6 days tab for the hills themselves, which are usually wetter, windier and much colder.</p>
+      <p><strong>Two forecasts are combined</strong>, as on the hill tab: one detailed forecast with a grid of a few kilometres, and 51 runs of a coarser model that show what else could happen. The detailed one has 80% of the weight today, falling to 20% on day 6. Those weights are our judgement. Each headline figure is the middle of all the possibilities. The range beside it covers the middle 80% of the 51 runs alone, so early on the headline can fall outside it.</p>
+      <p><strong>What the labels mean.</strong> They use rain during daylight and the share of daylight with sunshine.</p>
+      <div class="scroll"><table class="hours"><thead><tr><th></th><th>Daytime rain</th><th>Sunshine</th></tr></thead><tbody><tr><td>Sunny and dry</td><td>under 1 mm</td><td>50% or more</td></tr><tr><td>Dry with some sun</td><td>under 1 mm</td><td>25% to 50%</td></tr><tr><td>Dry but grey</td><td>under 1 mm</td><td>under 25%</td></tr><tr><td>Sun and showers</td><td>1 to 5 mm</td><td>25% or more</td></tr><tr><td>Some rain</td><td>1 to 5 mm</td><td>under 25%</td></tr><tr><td>Wet</td><td>5 mm or more</td><td>any</td></tr></tbody></table></div>
+      <p><strong>Sunshine.</strong> Models count far too much of it. We scale both forecasts to match monthly records from Met Office stations on low ground. They can't see the shadow of a hill, so a deep valley gets less than this in midwinter, when the sun is low.</p>
+      <p><strong>Rain</strong> is shown as forecast, with no correction. Against monthly totals at nine low-level Met Office stations from January 2024 to June 2026, the detailed forecast gave 12% too much on average and the coarser one 28% too much. At Eskdalemuir, the station most like a hill valley, both were within 6%. So if anything, expect the odd day to turn out drier than shown.</p>
+      <p><strong>Snow lying</strong> is our own running estimate, not an observation. For each listed hill, at every 100 m from sea level up, we add precipitation that falls as snow and take away what thaws. The map blends nearby hills and applies the result to the real height of the ground. It can't see drifts, scoured ridges, or the difference between sunny and shaded slopes.</p>
+      <p>We compared the method with 52 weekly snow maps from the US National Ice Center, drawn by analysts from satellite images and other reports, over the last two winters. Where the method showed snow, those maps agreed 79% of the time. But it found only half the snow they showed, and only a fifth of it below 200 m. It did worst in the Southern Uplands, Mull, Jura and Arran, and the Mournes. So trust the purple more than the gaps, and don't rely on it for snow in the valleys. The satellite maps have errors too, as cloud can hide the ground for days. The test used past weather from a coarser source than the live map does, and it covered where snow lies, not its depth.</p>
+      <p><strong>Limits.</strong> Rain varies a lot over short distances near mountains, and even the detailed forecast blurs it. Valleys on the sheltered side of a range can stay dry while the windward side is soaked. The chance of a dry day hasn't been checked against past results. Wind and temperature come straight from the detailed forecast.</p>
+    </details>
+  </section>
+
+  <section id="longrange" role="tabpanel" hidden>
+    <div id="lhead" class="headline"></div>
+    <div class="card"><h2>Chance that a fine block starts on each day</h2>
+      <p class="sub">A fine block is five days with at least three fine ones. A fine day is rated Good or better on the hills, has sunshine for 30% of daylight or more, and under 2 mm of rain. Choose a day to see it on the map.</p>
+      <div id="lzones" class="scroll"></div>
+      <h3>Anywhere in the UK, against the usual odds</h3><div id="lline"></div>
+      <p class="sub">Solid line: this forecast. Dashed line: the usual odds at this time of year.</p></div>
+    <div class="split">
+      <div class="card"><h2 id="lmapTitle"></h2><p class="sub">Chance in each area</p><div id="lmap" class="map"></div><div id="llegend"></div></div>
+      <div class="card"><h2>Every area</h2><p class="sub">Chance that a fine block starts on that day. Choose an area for detail.</p><div id="lgrid" class="scroll"></div><div id="larea"></div></div>
+    </div>
+    <div class="card"><h2>How the forecast is changing</h2><p class="sub">Chance of a block starting somewhere in the UK, from each day's forecast. A signal that holds or grows over several days is worth more than one that has just appeared.</p><div id="lhist" class="scroll"></div></div>
+    <div class="card" id="ltest"><h2>How good is it?</h2>
+      <p class="sub" id="ltestsub"></p>
+      <h3>If it had been sending notifications, October to March</h3><div id="lrule" class="facts"></div><p id="lruletext"></p>
+      <div class="duo"><div><h3>Improvement over quoting the usual odds</h3><div id="lskill"></div><p class="sub">By days until the block starts, October to March. 100% would be a perfect forecast, 0% no better than the usual odds. Solid: anywhere in the UK. Dashed: the right area.</p></div>
+        <div><h3>Are the percentages honest?</h3><div id="lrel" class="scroll"></div><p class="sub">Forecasts for anywhere in the UK, 2 to 10 days ahead, October to March. If the percentages are honest, the two rows match.</p></div></div>
+      <h3>Every sizeable fine spell since October 2021, October to March</h3><p class="sub">Spells reaching three areas or more, and the highest chance given for a block starting in that spell, by how long before its first day the forecast was made.</p><div id="lspells" class="scroll"></div></div>
+    <div class="card"><h2>Beyond ten days: the usual odds</h2><p class="sub">Chance that a fine block starts on a given day somewhere in the UK, by month. Forecasts add almost nothing to these at that range.</p><div id="lmonths"></div></div>
+    <details class="card"><summary>How this works</summary>
+      <p><strong>The aim</strong> is to spot a fine block as early as it can be called with some confidence, especially in winter, when blocks are rare. It reads sunshine, rain, wind, cloud base and pressure directly from the forecasts. The Blocking highs tab shows the pressure patterns behind them.</p>
+      <p><strong>Three forecasting systems.</strong> ECMWF's physical model (51 runs), ECMWF's AI model (51 runs) and the US ensemble, GEFS (31 runs). For each run we work out how likely each day is to be fine, then how likely it is that at least three of any five days are. Counting within each run matters, because fine days cluster.</p>
+      <p><strong>Correcting against the past.</strong> We replayed about 670 past forecasts and compared them with what followed. For each lead time, a logit combines the systems' chances, their average across the UK and the usual odds for the place and season. As skill fades, the forecast slides towards the usual odds. Averaging across the UK helps beyond a week, because forecasts can often see that a block is coming before they can say where.</p>
+      <p><strong>What we tried.</strong> Adding the US ensemble to ECMWF's helped most from six days on. The AI model was as good as the physical one or better at two to eight days, but its archive only starts in July 2025, so that rests on 167 forecasts. Extra weight on pressure, and separate winter settings, didn't help reliably and were left out.</p>
+      <p><strong>The notification rule.</strong> An alert needs at least a 60% chance of a block somewhere in the UK, starting two or more days ahead. A watch needs 40%. Both need at least 1.5 times the usual odds, which keeps things quiet in spring and summer, when fine blocks are common anyway. No notifications are being sent yet.</p>
+      <p><strong>What counts as having happened.</strong> Few summits have instruments, so the record of past fine days is itself an estimate. It combines ERA5 reanalysis with the humidity at summit height in archived US analyses. At Aonach Mòr and Cairngorm stations it gets 91% of winter days right on whether the top was clear for half the day.</p>
+      <p><strong>Limits.</strong> Each test leaves out the July-to-June year being predicted, but neighbouring forecasts often describe the same spell, so there are far fewer independent cases than forecasts. We also picked the rule after seeing these results, so expect it to do slightly worse in future. The back-test used the physical and US models only, because the AI model's archive is too short. Midwinter blocks in the Highlands are so rare in the record that the chances there are the least certain.</p>
+    </details>
+  </section>
+
+  <section id="blocking" role="tabpanel" hidden>
+    <div id="bhead" class="headline"></div>
+    <div class="card" id="fwatch"><h2>Fine-spell watch: the next four weeks</h2>
+      <p class="sub">Chance of a sunny, dry week: at least 4 days out of 7 with sunshine for 30% of daylight or more and under 2 mm of rain. The Highland average is about 20% of daylight.</p>
+      <div id="fgrid" class="scroll"></div></div>
+    <div class="card" id="fpattern"><div class="cardhead"><h2>The pattern behind long sunny spells</h2><div class="seg" id="farea"></div></div>
+      <p id="ftext"></p>
+      <div class="duo"><div><h3>Pressure in sunny weeks, compared with normal</h3><div id="fmap" class="map small"></div></div>
+        <div><p><strong>What to look for:</strong> high pressure centred over or just north of Scotland, towards the Faroes and Norway, with pressure near normal over France and Spain. The high blocks Atlantic lows, and its light, dry easterly air keeps cloud away.</p>
+          <p>Position matters as much as strength. A high centred south of Britain looks similar on a forecast, but it lets damp westerly air run over the Highlands.</p>
+          <h3>How much it shifts the odds</h3><div id="fodds" class="scroll"></div></div></div>
+      <h3>Share of sunny, dry weeks by month</h3><div id="fmonth"></div></div>
+    <div class="card" id="ftest"><h2>How far ahead can we see a sunny spell?</h2>
+      <p class="sub">We replayed 2,080 European extended forecasts covering 2002 to 2021 and checked what followed. A strong signal means the forecast was among the 5% most favourable at that range.</p>
+      <div class="duo"><div><h3>Sunny weeks after a strong signal</h3><div id="fskill"></div><p class="sub">Solid line: how often a sunny week followed. Dashed line: the usual odds.</p></div><div id="ftable" class="scroll"></div></div>
+      <h3>Are the percentages honest?</h3><div id="frel" class="scroll"></div><p class="sub">Forecasts 3 to 11 days ahead. If the percentages are honest, the two rows match.</p>
+      <p><strong>The lesson:</strong> a strong signal a week ahead is worth acting on, such as keeping the days free or booking something you can cancel. At 10 days it's a hint. Beyond two weeks the forecasts have shown no useful skill for this, so weeks 3 and 4 sit close to the usual odds. The small ups and downs there are noise.</p></div>
+    <div class="card" id="pcard"><h2>Everyday weather patterns</h2>
+      <p class="sub">The sunny-spell pattern is rare. Day to day, highs and lows around Britain tend to settle into one of six arrangements. This shows the share of the 51 runs in each one. Choose a pattern to see what it looks like and what it has meant for the hills.</p>
+      <div id="pgrid" class="scroll"></div></div>
+    <div class="card" id="pdetail"></div>
+    <div class="card" id="ptest"><h2>How well are the everyday patterns forecast?</h2>
+      <p class="sub">We took 456 real European ensemble forecasts from 2018 to 2022 and compared them with what happened.</p>
+      <div class="duo"><div><h3>The most likely pattern was right</h3><div id="t1"></div></div>
+        <div><p id="ttext"></p><p><strong>Why not use these to forecast good hill days?</strong> We tried. Knowing which of the six patterns is coming improves a day-by-day forecast of good hill days by only a few per cent compared with quoting the usual odds. Six broad types lump ordinary highs together with the rare ones that bring long sunny spells. The fine-spell watch above replaces that approach.</p></div></div>
+      <h3>Are the percentages honest?</h3><div id="trel" class="scroll"></div>
+      <p class="sub">Forecasts 6 to 10 days ahead. If the percentages are honest, the two rows match.</p></div>
+    <div class="split">
+      <div class="card"><h2>Chance of a block near the UK</h2><p class="sub">Share of the 51 runs with blocked flow between 20°W and 10°E for at least three days in a row.</p><div id="buk"></div></div>
+      <div class="card"><h2>Chance of high pressure over the hills</h2><p class="sub">Share of runs with mean pressure of 1020 hPa or more, averaged over all areas.</p><div id="bhigh"></div></div>
+    </div>
+    <div class="card"><h2>Where blocks form</h2><p class="sub">Chance that the usual west-to-east flow is blocked, by longitude and day. Look for dark cells in the Britain columns that last three rows or more. Dark cells over Scandinavia favour the NW Highlands. Dark cells over Greenland bring cold air, and often clear western hills.</p><div id="bhov" class="scroll"></div></div>
+    <div class="card"><div class="cardhead"><h2>Pressure compared with normal, by week</h2><div class="seg" id="bweeks"></div></div>
+      <p class="sub">Average across all runs. Red is higher pressure than usual for the time of year, blue is lower.</p>
+      <div id="bmap" class="map"></div><div id="blegend"></div></div>
+    <div class="card" id="fexamples"><h2>The best and worst of recent years</h2>
+      <p class="sub">What the pressure looked like before and during a great fortnight and a dreadful one. Red means higher pressure than normal, blue lower. Lines are isobars every 4 hPa.</p>
+      <div id="fexbody"></div><p class="sub">In the daily grids, the bold dates are the fortnight itself. Sunshine, rain and gusts are estimates from reanalysis. Pictures: NASA MODIS Terra. Black areas have no picture.</p></div>
+    <details class="card"><summary>How this works</summary>
+      <p>Weather in our latitudes normally travels west to east, steered by the jet stream. The jet exists because the atmosphere is thicker over the warm south than the cold north, so the height of the 500 hPa pressure surface (about 5.5 km up) slopes down towards the pole. A <strong>block</strong> is a large, slow high that reverses that slope. Atlantic lows are diverted around it, often for a week or more.</p>
+      <p>We use the index of Tibaldi and Molteni (1990, <em>Tellus A</em>). At each longitude it compares the 500 hPa height Z at about 40°N, 60°N and 80°N. Flow is blocked when (Z₆₀ − Z₄₀)/20 &gt; 0 and (Z₈₀ − Z₆₀)/20 &lt; −10 metres per degree.</p>
+      <p><strong>A block isn't automatically good news.</strong> Position decides who benefits. A high over or just north of Britain usually settles things down. One over Scandinavia brings south-easterlies, which mainly help the NW Highlands. One over Greenland pushes the jet stream south and sends us cold air. That's why we show the pattern, and the chance of high pressure, alongside.</p>
+      <p><strong>The six patterns</strong> come from k-means clustering of daily 500 hPa height maps for 1991 to 2022, after removing the seasonal cycle and averaging over five days. This is a standard way to define weather regimes (Michelangeli et al. 1995; Cassou 2008). Each forecast run is assigned to the nearest cluster centre each day. Every day is forced into one of the six, so some are poor matches.</p>
+      <p><strong>The fine-spell watch</strong> is two logits. The first learns, from ERA5 for 1991 to 2022, which weekly pressure maps (36 points from 45°N to 70°N, 30°W to 20°E) go with sunny, dry weeks, given the time of year. Pressure is measured against what's normal for the season. The second takes that map score from past ECMWF forecasts and learns how much to trust it at each lead time, so the percentage shrinks towards the usual odds as skill fades. Every test leaves out the years being tested. The outcomes are estimates from reanalysis, not observations.</p>
+      <p><strong>Could it be better?</strong> We tried adding the forecasts' own rain and cloud. That helps for weeks starting within a few days, but makes no difference from 10 days on. The limit is how far ahead the pressure pattern itself can be forecast. The Long range forecaster tab reads the weather directly from newer forecasts, and is the better guide to whether to go.</p>
+      <p><strong>Limits of the test.</strong> The past forecasts come from ECMWF's 2022 model with 10 runs, and today's from a newer version with 51, so the odds may be slightly cautious. There are about 100 strong signals at each range, and neighbouring start dates overlap, so treat a figure such as 30% as roughly 20% to 40%.</p>
+      <p><strong>The test of everyday patterns</strong> uses 456 start dates from the ECMWF ensemble archive for 2018 to 2022.</p>
+      <p><strong>Skill.</strong> Models tend to underpredict blocking beyond about a week, and struggle with exactly when blocks form and collapse. Beyond two weeks, averaged maps look washed out because the runs disagree, so even a modest signal deserves attention.</p>
+    </details>
+  </section>
+
+  <section id="seasons" role="tabpanel" hidden>
+    <div class="card"><div class="cardhead"><h2 id="ctitle"></h2><div class="seg" id="cmetric"></div></div>
+      <p class="sub" id="csub"></p><div class="seg days" id="cscale"></div><div id="cgrid" class="scroll"></div></div>
+    <div class="card" id="cregion"></div>
+    <details class="card"><summary>How this works</summary>
+      <p>This uses ERA5, a <em>reanalysis</em>: a modern weather model re-run over past decades and continually corrected with the observations made at the time. We take hourly data for 2011 to 2024 at the middle height of each area's listed summits, and smooth over three weeks.</p>
+      <p><strong>Clear tops is a proxy.</strong> We estimate the chance that a summit is in cloud with a logit. Its inputs are the height of the summit above cloud base (from the gap between temperature and dew point, about 125 m per °C), low cloud, rain and wind. We fitted it to hourly humidity readings from five mountain weather stations: Cairngorm, Aonach Mòr, Bealach na Bà, Cairnwell and Great Dun Fell. Air at 98% humidity or more counts as cloud, measured over ice when it's below freezing, because freezing cloud reads lower on an ordinary scale.</p>
+      <p><strong>Corrected for winter.</strong> ERA5 can't see thin cloud layers with clear air above, so it missed many winter days when tops stood above the cloud. Since April 2021 we also have humidity at summit height from archived US analyses, which finds them. We set ERA5's limits month by month so that it gives the same number of clear days as that better record.</p>
+      <p><strong>How well it does.</strong> Predicting each station from the other four, it gets the day right (clear for at least half the day or not) 72% to 83% of the time. Before the winter correction it was too gloomy for Aonach Mòr, next to Ben Nevis. Whether the wind allows a good six hours comes out right on 72% to 87% of days, with Aonach Mòr again too gloomy.</p>
+      <p><strong>Look at the pattern, not the exact numbers.</strong> ERA5's grid is about 25 km. We convert its gusts to summit wind and gusts and its sunshine to recorded sunshine, using mountain stations and Met Office records. Each area is represented by a hill of middling height for its list, so the highest tops are cloudier than shown. The seasonal shape is the most reliable part.</p>
+    </details>
+  </section>
+</main>
+<footer>Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), adapted, from ECMWF and other national weather services. Climatology contains modified Copernicus Climate Change Service information (ERA5). Long range forecaster uses ECMWF IFS and AIFS ensemble forecasts and NOAA GEFS forecasts, from archives by <a href="https://dynamical.org/">dynamical.org</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), adapted. Past forecasts © European Centre for Medium-Range Weather Forecasts (ECMWF), from the TIGGE archive via WeatherBench 2, adapted, <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>. ECMWF accepts no liability for errors or omissions in its data. Mountain station reports from NOAA's Integrated Surface Database. Sunshine records contain public sector information from the Met Office, licensed under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence v3.0</a>. We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS). Hills from the <a href="https://www.hill-bagging.co.uk/dobih">Database of British and Irish Hills</a> v18.6 (CC BY 4.0). Towns and villages from <a href="https://www.geonames.org/">GeoNames</a> (CC BY 4.0). Ground heights from <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles</a> by Mapzen: United Kingdom terrain data © Environment Agency copyright and/or database right 2015, all rights reserved; produced using Copernicus data and information funded by the European Union (EU-DEM layers); SRTM and GMTED2010 courtesy of the U.S. Geological Survey; ETOPO1 from NOAA. Snow estimate tested against U.S. National Ice Center (2008), <a href="https://doi.org/10.7265/N52R3PMC">IMS Daily Northern Hemisphere Snow and Ice Analysis</a>, NSIDC. A planning aid, not a safety forecast.</footer>
+<div id="tip" role="status" hidden></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="app.js"></script>
+</body>
+</html>
