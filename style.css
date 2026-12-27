@@ -90,3 +90,10 @@ h3.big{font-size:17px;margin-top:26px}h4{font-size:13px;font-weight:600;margin:1
 
 svg.wx{width:24px;height:24px;vertical-align:middle}.pin svg.wx{position:static;inset:auto;width:24px;height:24px;fill:none}.heat td svg.wx{display:block;margin:1px auto}.legend svg.wx{margin-right:4px}
 .stacked{display:grid;gap:16px}.stacked>*{min-width:0}
+
+.waiting>*:not(#listNote){display:none}
+.rank td:first-child{white-space:normal;min-width:150px;text-align:left}.rank button{border:0;background:none;padding:0;font:inherit;font-weight:600;color:var(--accent);cursor:pointer;text-align:left}.rank small{display:block;color:var(--ink2)}.rank tr.sel td{background:var(--band)}
+.more{margin-top:10px;font:inherit;font-weight:550;padding:7px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+#find{font:inherit;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--page);color:var(--ink);min-width:0;width:220px}[hidden]{display:none!important}
+#hill{scroll-margin-top:110px}
+#pick{max-width:100%;min-width:0}.rank th{white-space:normal;vertical-align:bottom}@media(max-width:600px){.rank td:first-child{min-width:120px}#find{width:100%}}

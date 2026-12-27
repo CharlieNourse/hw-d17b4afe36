@@ -51,7 +51,7 @@ function seg(id, items, cur, fn) {                       // segmented control
 }
 const rampLegend = (a, b, stops) => `<div class="legend"><span>${a}</span><span class="ramp" style="background:linear-gradient(90deg,${[0, .17, .33, .5, .67, .83, 1].map(t => ramp(t, stops)).join()})"></span><span>${b}</span></div>`;
 const badge = t => `background:${tierColour(t)};color:${inkOn(tierColour(t))}`;
-const tierLegend = () => `<div class="legend">${[3, 2, 1, 0].map(t => `<span><i style="${badge(t)}">${LETTER[t]}</i>${TIERS[t]}</span>`).join("")}<span>Arrows point the way the wind is blowing at midday</span></div>`;
+const tierLegend = (arrows = true) => `<div class="legend">${[3, 2, 1, 0].map(t => `<span><i style="${badge(t)}">${LETTER[t]}</i>${TIERS[t]}</span>`).join("")}${arrows ? "<span>Arrows point the way the wind is blowing at midday</span>" : ""}</div>`;
 
 // tooltips: one element, driven by data-tip on hover, focus or tap
 function showTip(e) {
@@ -199,10 +199,17 @@ function drawExtended() {
 }
 function drawOutlook() { drawOutlookMap(); drawOutlookGrid(); drawRegion(); }
 
-// ---------- short range ----------
+// ---------- short range: our 34 hills, or every Munro or Corbett ----------
+const LISTS = { munros: "Munros", corbetts: "Corbetts" }, SCOTLAND = [[55.05, -7.2], [58.5, -2.7]];
+const HILL = { short: "278", munros: "278", corbetts: null };         // the hill chosen on each tab
+const hillsNow = () => {                                  // the set on show: hills in groups, and their forecasts
+  const L = LISTS[S.tab] && D[S.tab];
+  return L ? { groups: L.areas, hills: L.hills } : { groups: D.meta.regions, hills: D.short.hills };
+};
+const chooseHill = id => { S.hill = HILL[S.tab] = id; };
 const RATINGS = ["a Write-off", "Passable", "Good", "Excellent"];
 function confidence(id, i) {                             // how sure are we which side of Good the day falls?
-  const d = D.short.hills[id].days[i], t = d.tiers;
+  const d = hillsNow().hills[id].days[i], t = d.tiers;
   const good = t[2] + t[3], agree = d.tier >= 2 ? good : 1 - good;
   return { t, good, agree, word: agree >= .8 ? "High" : agree >= .6 ? "Medium" : "Low" };
 }
@@ -224,17 +231,23 @@ const SM = {                                             // what the hill map ca
   temp: ["Feels like", d => d.feels_min, d => ramp((8 - d.feels_min) / 28), "Coldest wind chill on the summit in daylight, in °C."]
 };
 function drawShortMap() {
+  const { groups, hills } = hillsNow(), many = !!LISTS[S.tab];
   makeMap("smap", UK);
+  if (maps.smap.shows !== S.tab) {
+    maps.smap.shows = S.tab; maps.smap.fitBounds(many ? SCOTLAND : UK, { animate: false });
+    maps.smap.off("zoomend").on("zoomend", () => { if (LISTS[S.tab] && maps.smap.dots !== maps.smap.getZoom() < 8) drawShortMap(); });
+  }
+  const dots = maps.smap.dots = many && maps.smap.getZoom() < 8;       // hundreds of hills: plain dots until zoomed in
   seg("smetric", Object.entries(SM).map(([k, v]) => [k, v[0]]), S.smetric, v => { S.smetric = v; drawShortMap(); });
   const lay = layers.smap.clearLayers(), [, text, colour, note] = SM[S.smetric];
-  for (const r of D.meta.regions) for (const s of r.summits) {
-    const h = D.short.hills[s.id], d = h.days[S.sday], c = confidence(s.id, S.sday);
+  for (const r of groups) for (const s of r.summits) {
+    const h = hills[s.id], d = h.days[S.sday], c = confidence(s.id, S.sday);
     pin(lay, s.lat, s.lon, {
-      size: 24, bg: colour(d, c), text: text(d, c), sel: s.id === S.hill, label: s.name, z: d.tier * 100, arrow: (h.dir[S.sday * 24 + 12] + 180) % 360,
+      size: dots ? 13 : 24, bg: colour(d, c), text: dots ? "" : text(d, c), sel: s.id === S.hill, label: s.name, z: d.tier * 100, arrow: dots ? null : (h.dir[S.sday * 24 + 12] + 180) % 360,
       tip: `${s.name} (${s.height} m): ${TIERS[d.tier]}\n${d.summary}\nSnow lying: ${snowText(d.snow)}${c ? `\nConfidence: ${c.word.toLowerCase()}` : ""}`
-    }, () => { S.hill = s.id; drawShort(); });
+    }, () => { chooseHill(s.id); drawShort(); });
   }
-  $("slegend").innerHTML = S.smetric === "tier" ? tierLegend() : `<p class="sub">${note} Arrows point the way the wind is blowing at midday.</p>`;
+  $("slegend").innerHTML = (S.smetric === "tier" ? tierLegend(!dots) : `<p class="sub">${note}${dots ? "" : " Arrows point the way the wind is blowing at midday."}</p>`) + (dots ? `<p class="sub">Zoom in to see the figures and wind arrows.</p>` : "");
 }
 
 function cloudSection(canvas, hill, height) {            // time-height cloud picture, interpolated between levels
@@ -272,9 +285,9 @@ function cloudSection(canvas, hill, height) {            // time-height cloud pi
 
 const span = (a, b) => a === b ? a : `${a} to ${b}`;
 function drawHill() {
-  const s = D.meta.regions.flatMap(r => r.summits).find(x => x.id === S.hill), h = D.short.hills[S.hill], d = h.days[S.sday], c = d.camp, snow = d.snow, conf = confidence(S.hill, S.sday);
+  const { groups, hills } = hillsNow(), s = groups.flatMap(r => r.summits).find(x => x.id === S.hill), h = hills[S.hill], d = h.days[S.sday], c = d.camp, snow = d.snow, conf = confidence(S.hill, S.sday);
   const camp = { good: "Fine for a high camp", sheltered: `High camp only on the sheltered ${c.lee} side`, avoid: "Not a night to camp high" }[c.verdict];
-  $("hill").innerHTML = `<div class="cardhead"><h2>${s.name}, ${s.height} m</h2><select id="pick" aria-label="Choose a hill">${D.meta.regions.map(r => `<optgroup label="${esc(r.name)}">${r.summits.map(x => `<option value="${x.id}" ${x.id === S.hill ? "selected" : ""}>${x.name}</option>`).join("")}</optgroup>`).join("")}</select></div>
+  $("hill").innerHTML = `<div class="cardhead"><h2>${s.name}, ${s.height} m</h2><select id="pick" aria-label="Choose a hill">${groups.map(r => `<optgroup label="${esc(r.name)}">${r.summits.map(x => `<option value="${x.id}" ${x.id === S.hill ? "selected" : ""}>${x.name}</option>`).join("")}</optgroup>`).join("")}</select></div>
     <div class="hdays">${h.days.map((x, i) => `<button data-i="${i}" aria-pressed="${i === S.sday}" aria-label="${dayLong(x.date)}: ${TIERS[x.tier]}">${dayShort(x.date)}<br><span class="tier" style="${badge(x.tier)}">${LETTER[x.tier]}</span><br>${x.gust} mph</button>`).join("")}</div>
     <p><span class="pill" style="${badge(d.tier)}">${TIERS[d.tier]}</span> ${d.summary}</p>
     <div class="facts"><div><b>${Math.round(d.clear * 100)}%</b><span>of the best six hours likely to have a clear top</span></div><div><b>${d.sun_h} h</b><span>of sunshine, ${pct(d.sun)} of daylight${d.clear >= .5 && d.sun < .1 && d.sky >= 80 ? ". The cloud is above the top" : ""}</span></div><div><b>${d.wind} mph</b><span>steady wind in the best six hours, likely range ${d.wind_range.join(" to ")}</span></div><div><b>${d.gust} mph</b><span>strongest gust in the best six hours, likely range ${d.gust_range.join(" to ")}${d.gust_day >= d.gust + 8 ? `. Up to ${d.gust_day} at other times of day` : ""}</span></div><div><b>${d.rain} mm</b><span>rain or melted snow in 24 hours${d.rain_range[0] === d.rain_range[1] ? "" : `, likely range ${d.rain_range.join(" to ")}`}</span></div><div><b>${span(d.temp_min, d.temp_max)}°C</b><span>at the summit in daylight</span></div>
@@ -291,7 +304,7 @@ function drawHill() {
       <div><h3>Summit temperature and wind chill (°C)</h3><div id="h3"></div></div><div><h3>Freezing level (m)</h3><div id="h4"></div></div></div>
     <p class="sub">In the wind chart, the solid line is gusts, the dashed line is steady wind and the shading marks the best six hours. In the temperature chart, the solid line is air temperature and the dashed line is wind chill.</p>
     <details><summary>Hour by hour</summary><div class="scroll"><table class="hours"><thead><tr><th>Time</th><th>Chance top is clear</th><th>Temp</th><th>Feels</th><th>Wind</th><th>Gusts</th><th>From</th><th>Rain</th></tr></thead><tbody id="hours"></tbody></table></div></details>`;
-  $("pick").onchange = e => { S.hill = e.target.value; drawShort(); };
+  $("pick").onchange = e => { chooseHill(e.target.value); drawShort(); };
   document.querySelector(".hdays").onclick = e => { const b = e.target.closest("button"); if (b) { S.sday = +b.dataset.i; drawShort(); } };
   cloudSection($("sect"), h, s.height);
   const cut = x => x.slice(S.sday * 24, S.sday * 24 + 24), gust = cut(h.gust), wind = cut(h.wind), cloud = cut(h.cloud), rain = cut(h.rain);
@@ -303,8 +316,39 @@ function drawHill() {
   $("hours").innerHTML = hh.map((t, i) => `<tr><td>${t}</td><td>${pct(clearChance(cloud[i]))}</td><td>${temp[i]}°C</td><td>${feels[i]}°C</td><td>${wind[i]} mph</td><td>${gust[i]} mph</td><td>${["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(dir[i] / 45) % 8]}</td><td>${rain[i]} mm</td></tr>`).join("");
   barChart($("h2"), { labels: hh, values: rain, max: Math.max(4, Math.ceil(Math.max(...rain))), tips: rain.map((v, i) => `${hh[i]}: ${v} mm`) });
 }
+function drawRanking() {                                 // every hill in the list on the chosen day, best first
+  const { groups, hills } = hillsNow(), typed = ($("find")?.value || "").trim().toLowerCase(), plain = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\u2019`]/g, "'").toLowerCase();
+  const all = groups.flatMap(g => g.summits.map(s => ({ s, area: g.name, d: hills[s.id].days[S.sday], c: confidence(s.id, S.sday) })))
+    .sort((a, b) => b.d.tier - a.d.tier || b.c.good - a.c.good || b.d.clear - a.d.clear || a.d.gust - b.d.gust);
+  const found = typed ? all.filter(x => plain(x.s.name + " " + x.area).includes(plain(typed))) : all, rows = typed || S.allHills ? found : found.slice(0, 15);
+  $("rankTitle").textContent = `${LISTS[S.tab]} on ${dayLong(all[0].d.date)}, best first`;
+  $("rankSub").textContent = `${[3, 2, 1, 0].map(t => `${all.filter(x => x.d.tier === t).length} ${TIERS[t]}`).join(", ")}, out of ${all.length}. Choose one for detail.`;
+  $("rank").innerHTML = rows.length ? `<table class="hours rank"><thead><tr><th>Hill</th><th>Rating</th><th>Good or better</th><th>Clear top</th><th>Gusts</th></tr></thead><tbody>${rows.map(x => `<tr class="${x.s.id === S.hill ? "sel" : ""}"><td><button data-id="${x.s.id}">${esc(x.s.name)}</button><small>${x.s.height} m, ${esc(x.area)}</small></td><td><span class="tier" style="${badge(x.d.tier)}" ${tip(`${TIERS[x.d.tier]}. ${x.d.summary}`)}>${LETTER[x.d.tier]}</span></td><td>${pct(x.c.good)}</td><td>${pct(x.d.clear)}</td><td>${x.d.gust} mph</td></tr>`).join("")}</tbody></table>` : `<p class="sub">No hill or area matches that.</p>`;
+  $("rank").onclick = e => { const b = e.target.closest("button"); if (b) { chooseHill(b.dataset.id); drawShort(); if (innerWidth <= 900) $("hill").scrollIntoView(); } };
+  $("rankAll").hidden = !!typed || found.length <= 15; $("rankAll").textContent = S.allHills ? "Show the best 15 only" : `Show all ${all.length}`;
+  $("rankAll").onclick = () => { S.allHills = !S.allHills; drawRanking(); };
+  $("find").oninput = drawRanking;
+}
+function drawList() {                                     // a Munros or Corbetts tab: its data is large, so fetch it on first use
+  const tab = S.tab, note = $("listNote");
+  $("short").classList.toggle("waiting", !D[tab]); note.hidden = !!D[tab];
+  if (!D[tab]) {
+    note.textContent = `Loading the ${LISTS[tab]}…`;
+    getData(tab).then(x => { D[tab] = x; if (S.tab === tab) drawList(); }).catch(() => { if (S.tab === tab) note.textContent = `The ${LISTS[tab]} didn't load. Check your connection, then choose the tab again.`; });
+    return;
+  }
+  const first = Object.values(D[tab].hills)[0].days[0].date, main = D.short.hills["278"].days[0].date;
+  if (first !== main) { note.hidden = false; note.textContent = `These hills are from an older update than the rest of the app: ${dayLong(first)}. The latest one didn't finish.`; }
+  const known = id => id && D[tab].hills[id];
+  if (!known(HILL[tab])) HILL[tab] = D[tab].areas.flatMap(a => a.summits).reduce((a, b) => b.height > a.height ? b : a).id;
+  drawShort();
+}
 function drawShort() {
-  seg("sdays", D.short.hills[S.hill].days.map((d, i) => [i, dayShort(d.date)]), S.sday, v => { S.sday = +v; drawShort(); });
+  S.hill = HILL[S.tab];
+  const many = !!LISTS[S.tab]; $("ranking").hidden = !many;
+  document.querySelectorAll(".onlyLists").forEach(x => { x.hidden = !many; });
+  if (many) drawRanking(); else { $("listNote").hidden = true; $("short").classList.remove("waiting"); }
+  seg("sdays", hillsNow().hills[S.hill].days.map((d, i) => [i, dayShort(d.date)]), S.sday, v => { S.sday = +v; drawShort(); });
   drawShortMap(); drawHill();
 }
 
@@ -746,11 +790,11 @@ function drawSeasons() {
 }
 
 // ---------- start ----------
-const VIEWS = { outlook: () => { headline(); drawOutlook(); drawExtended(); }, short: drawShort, valleys: drawValleys, longrange: drawLongRange, blocking: drawBlocking, seasons: drawSeasons };
+const VIEWS = { outlook: () => { headline(); drawOutlook(); drawExtended(); }, short: drawShort, munros: drawList, corbetts: drawList, valleys: drawValleys, longrange: drawLongRange, blocking: drawBlocking, seasons: drawSeasons };
 function show(tab) {
   S.tab = tab;
   document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === tab));
-  document.querySelectorAll("section").forEach(s => { s.hidden = s.id !== tab; });
+  document.querySelectorAll("section").forEach(s => { s.hidden = s.id !== (LISTS[tab] ? "short" : tab); });
   VIEWS[tab]();
 }
 function pickMetric(v) {
@@ -758,8 +802,9 @@ function pickMetric(v) {
   seg("ometric", Object.entries(METRICS).map(([k, x]) => [k, x[0]]), v, pickMetric);
   if (maps.omap) drawOutlookMap();
 }
+const getData = f => fetch(`data/${f}.json`, { cache: "no-cache" }).then(r => { if (!r.ok) throw Error(f); return r.json(); });
 async function start() {
-  const get = f => fetch(`data/${f}.json`, { cache: "no-cache" }).then(r => { if (!r.ok) throw Error(f); return r.json(); });
+  const get = getData;
   try { [D.meta, D.short, D.outlook, D.blocking, D.history] = await Promise.all(["meta", "short", "outlook", "blocking", "history"].map(get)); }
   catch { $("stale").hidden = false; $("stale").textContent = "The forecast data didn't load. Check your connection and reload the page."; return; }
   [D.climate, D.patterns, D.spells, D.far, D.farTest, D.farHistory, D.valleys, D.snow] = await Promise.all(["climate", "patterns", "spells", "longrange", "longrange_test", "longrange_history", "valleys", "snow"].map(f => get(f).catch(() => null)));

@@ -15,6 +15,8 @@
   <nav role="tablist" aria-label="Views">
     <button role="tab" data-tab="outlook">Outlook</button>
     <button role="tab" data-tab="short">Next 6 days</button>
+    <button role="tab" data-tab="munros">Munros</button>
+    <button role="tab" data-tab="corbetts">Corbetts</button>
     <button role="tab" data-tab="valleys">Valleys</button>
     <button role="tab" data-tab="longrange">Long range forecaster</button>
     <button role="tab" data-tab="blocking">Blocking highs</button>
@@ -55,13 +57,17 @@
   </section>
 
   <section id="short" role="tabpanel" hidden>
+    <p id="listNote" class="notice" hidden></p>
     <div class="seg days" id="sdays"></div>
     <div class="split">
-      <div class="card"><div class="cardhead"><h2>Hill by hill</h2><div class="seg" id="smetric"></div></div>
+      <div class="stacked"><div class="card"><div class="cardhead"><h2>Hill by hill</h2><div class="seg" id="smetric"></div></div>
         <div id="smap" class="map tall"></div><div id="slegend"></div></div>
+    <div class="card" id="ranking" hidden><div class="cardhead"><h2 id="rankTitle"></h2><input id="find" type="search" placeholder="Find a hill or area" aria-label="Find a hill or area"></div>
+      <p class="sub" id="rankSub"></p><div id="rank" class="scroll"></div><button id="rankAll" class="more"></button></div></div>
       <div class="card" id="hill"></div>
     </div>
     <details class="card"><summary>How this works</summary>
+      <p class="onlyLists" hidden><strong>Every Munro and Corbett.</strong> These tabs use the same method as the Next 6 days tab, for all 282 Munros (Scottish hills over 3,000 feet) and all 222 Corbetts (2,500 to 3,000 feet, with a drop of at least 500 feet all round). Each hill has its own detailed forecast at its own height. The 51 coarser runs come from the nearest hill on the Next 6 days tab, read at this hill's height. Half the hills are within 16 km of theirs and nine in ten within 35 km, against grid squares about 25 km across. Clisham on Harris is the outlier: its nearest is on Skye, 91 km away, so treat it with more caution from day 4 on. The list below the map sorts by rating, then by the chance of Good or better. Small differences between neighbouring hills mean little.</p>
       <p>Forecast models store the atmosphere on pressure levels, such as 850 hPa, which is roughly 1,400 m up. We read cloud, wind and temperature at seven levels and interpolate to each summit's surveyed height. The models' cloud can't be taken at face value, so we compared a year of archived forecasts with humidity readings at four Scottish mountain weather stations. When the model showed 22% cloud at summit height, the real summit was in cloud half the time. We turn each hour's cloud cover into that measured chance, then average over the best six hours.</p>
       <p><strong>The wind rule.</strong> We rate each day on its best six-hour stretch of daylight, using steady wind and gusts together:</p>
       <div class="scroll"><table class="hours"><thead><tr><th></th><th>Steady wind</th><th>Gusts</th></tr></thead><tbody><tr><td>Excellent</td><td>under 20 mph</td><td>under 35 mph</td></tr><tr><td>Good</td><td>under 30 mph</td><td>under 50 mph</td></tr><tr><td>Passable</td><td>under 40 mph</td><td>under 60 mph</td></tr></tbody></table></div>
