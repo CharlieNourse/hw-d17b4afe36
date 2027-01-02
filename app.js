@@ -7,7 +7,7 @@ const REDS = ["#fbd5d3", "#f5a9a6", "#ec7a78", "#dc4b4c", "#b32f33", "#862025"];
 const ORANGES = ["#fde3d3", "#fbc3a3", "#f79c6b", "#f47230", "#cf5515", "#9c3d0c", "#6f2a07"];
 const GOLDS = ["#fdf0c4", "#fbdf8a", "#f6c94c", "#e8ae1c", "#c98c0c", "#9c6a08", "#6f4a06"];
 const D = {};                                            // data files
-const S = { tab: "outlook", day: 0, metric: "good", region: "west_highlands", sday: 0, hill: "278", week: 0, cmetric: "good", smetric: "tier", pattern: 0, vday: 0, vmetric: "kind", cscale: "all", spell: "highlands" };
+const S = { tab: "outlook", day: 0, metric: "good", region: "west_highlands", sday: 0, hill: "278", week: 0, cmetric: "good", smetric: "tier", pattern: 0, vday: 0, vmetric: "kind", cscale: "all", spell: "highlands", uday: 0, umetric: "tier", uarea: "TLI" };
 const maps = {}, layers = {};
 
 // ---------- helpers ----------
@@ -497,6 +497,59 @@ function drawPlace(p) {
   lineChart($("v2"), { labels: hh, line: temp, min: Math.min(0, Math.floor(Math.min(...temp) / 10) * 10), max: Math.max(10, Math.ceil(Math.max(...temp) / 10) * 10), tips: temp.map((v, i) => `${hh[i]}: ${v}°C`) });
 }
 
+// ---------- UK weather ----------
+const UM = {                                             // [label, value, colour, text, note]
+  tier: ["Rating", d => d.tier, tierColour, d => LETTER[d.tier]],
+  good: ["Good or better", d => d.tiers[2] + d.tiers[3], v => ramp(v), d => pct(d.tiers[2] + d.tiers[3]), "Chance of a day rated Good or better. Darker is more likely."],
+  sun: ["Sunshine", d => d.sun, v => ramp(v / .8, GOLDS), d => pct(d.sun), "Share of daylight with sunshine."],
+  rain: ["Rain", d => d.rain, v => ramp(Math.sqrt(v / 15)), d => d.rain < .1 ? "0" : d.rain < 10 ? d.rain.toFixed(1) : Math.round(d.rain), "Rain in daylight, in mm."],
+  gust: ["Gusts", d => d.gust, v => ramp((v - 10) / 55, REDS), d => d.gust, "Strongest gust in daylight, in mph."],
+  high: ["Temperature", d => d.high, v => diverge((10 - v) / 20), d => d.high + "°", "Highest temperature of the day, in °C."]
+};
+function drawUK() {
+  const U = D.uk, A = D.ukAreas;
+  if (!U || !A) { $("uhead").textContent = "The UK forecast isn't available yet."; return; }
+  const days = U.dates, [name, value, colour, text, note] = UM[S.umetric], good = d => d ? d.tiers[2] + d.tiers[3] : 0, i = S.uday;
+  const pick = a => { S.uarea = a; drawUK(); }, biggest = g => Object.keys(U.areas).filter(a => A.areas[a].group === g).sort((a, b) => U.areas[b].places.length - U.areas[a].places.length)[0];
+  const L0 = U.areas.TLI.days, near = argmax(L0.map(good)), all = Object.entries(U.areas), here = all.filter(([, a]) => a.days[i] && a.days[i].tier >= 2).length;
+  $("uhead").innerHTML = `London's best day is <strong>${dayLong(days[near])}</strong>, with a chance of Good or better of ${sure(good(L0[near])).toLowerCase()}. On ${dayLong(days[i])}, ${here ? `${here} of ${all.length}` : "none of the"} areas are rated Good or better.<small>For days out at low level. These are not hill ratings.${new Date(D.meta.generated) - new Date(U.generated) > 36e5 * 6 ? ` This tab was last updated on ${dayLong(U.generated)}, as its latest update failed.` : ""}</small>`;
+  seg("udays", days.map((d, k) => [k, dayShort(d)]), i, v => { S.uday = +v; drawUK(); });
+  seg("umetric", Object.entries(UM).map(([k, v]) => [k, v[0]]), S.umetric, v => { S.umetric = v; drawUK(); });
+  makeMap("umap", [[49.9, -7.8], [58.8, 1.8]]);
+  const lay = layers.umap.clearLayers();
+  for (const [id, a] of all) {
+    const d = a.days[i], sel = id === S.uarea;
+    if (!d) continue;
+    const p = L.polygon(A.areas[id].shape, { color: sel ? css("--ink") : css("--page"), weight: sel ? 2.5 : 1, fillColor: colour(value(d)), fillOpacity: .78 }).addTo(lay).on("click", () => pick(id));
+    if (sel) p.bringToFront();
+    p.getElement().dataset.tip = `${A.areas[id].name}, ${dayShort(days[i])}\n${ukWords(d)}`;
+  }
+  layers.umap.eachLayer(p => { if (p.options.weight > 2) p.bringToFront(); });
+  $("ulegend").innerHTML = S.umetric === "tier" ? tierLegend(false) : `<p class="sub">${note}</p>`;
+  $("ugridTitle").textContent = `${name} by region, next ${days.length} days`;
+  heat($("ugrid"), {
+    cols: days.map(d => ({ l: fmt(d, { weekday: "short" }) + "<br>" + dt(d).getUTCDate(), we: weekend(d) })), sel: A.areas[S.uarea].group, on: i,
+    rows: Object.entries(U.groups).map(([g, v]) => ({ id: g, l: A.groups[g], v: v.days })),
+    cell: (d, r, k) => d ? { bg: colour(value(d)), t: text(d), tip: `${r.l}, ${dayShort(days[k])}\n${ukWords(d)}` } : { bg: css("--page"), t: "", tip: `${r.l}: no data` },
+    pick: (g, k) => { if (k != null) S.uday = k; pick(A.areas[S.uarea].group === g ? S.uarea : biggest(g)); }
+  });
+  drawArea(S.uarea);
+}
+const ukWords = d => `${TIERS[d.tier]}, ${sure(d.tiers[2] + d.tiers[3])} chance of Good or better\n${D.valleys?.kinds[d.kind] ?? ""}: sunshine ${pct(d.sun)} of daylight, ${mm(d.rain)} of daytime rain\nGusts to ${d.gust} mph, ${span(d.low, d.high)}°C`;
+function drawArea(id) {
+  const U = D.uk, A = D.ukAreas, a = U.areas[id], i = S.uday, d = a.days[i], [rise, sset, light] = a.light[i], far = i >= U.detailed_days;
+  const options = Object.entries(A.groups).map(([g, l]) => `<optgroup label="${esc(l)}">${Object.entries(A.areas).filter(([, x]) => x.group === g).map(([k, x]) => `<option value="${k}" ${k === id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</optgroup>`).join("");
+  $("uarea").innerHTML = `<div class="cardhead"><h2>${esc(A.areas[id].name)}</h2><select id="upick" aria-label="Choose an area">${options}</select></div>
+    <div class="hdays ten">${a.days.map((x, k) => `<button data-i="${k}" aria-pressed="${k === i}" aria-label="${dayLong(U.dates[k])}: ${x ? TIERS[x.tier] : "no data"}">${dayShort(U.dates[k])}<br>${x ? `<span class="tier" style="${badge(x.tier)}">${LETTER[x.tier]}</span><br>${x.high}°C` : "–"}</button>`).join("")}</div>
+    ${!d ? "<p>No forecast for this day.</p>" : `<p><span class="pill" style="${badge(d.tier)}">${TIERS[d.tier]}</span> ${(D.valleys?.kinds[d.kind] ?? "") + "."}${d.thunder ? " Thunder risk." : ""}${far ? " This far ahead, the chances matter more than the rating." : ""}</p>
+    <div class="facts"><div><b>${sure(d.tiers[2] + d.tiers[3])}</b><span>chance of Good or better</span></div><div><b>${sure(d.dry)}</b><span>chance of a dry day</span></div><div><b>${(d.sun * light).toFixed(1)} h</b><span>of sunshine, ${pct(d.sun)} of daylight</span></div>
+      <div><b>${mm(d.rain)}</b><span>of rain in daylight${runs(d.rain_range, "mm")}</span></div><div><b>${d.gust} mph</b><span>strongest gust in daylight${runs(d.gust_range, "mph")}</span></div><div><b>${span(d.low, d.high)}°C</b><span>over 24 hours</span></div></div>
+    ${far || a.places.length < 2 ? "" : `<h3>Within the area</h3><div class="scroll"><table class="hours"><thead><tr><th></th><th>Rating</th><th>Rain</th><th>Gusts</th><th>Temperature</th></tr></thead><tbody>${a.places.map(p => { const x = p.days[i]; return `<tr><td>${esc(p.name)}</td><td>${TIERS[x.tier]}</td><td>${mm(x.rain)}</td><td>${x.gust} mph</td><td>${span(x.low, x.high)}°C</td></tr>`; }).join("")}</tbody></table></div><p class="sub">Places show the detailed forecast only, so they can differ from the combined rating above.</p>`}
+    <p class="sub">Forecast for ${a.places.map(p => esc(p.name)).join(", ")}. Daylight ${rise} to ${sset}.</p>`}`;
+  $("upick").onchange = e => { S.uarea = e.target.value; drawUK(); };
+  $("uarea").querySelector(".hdays").onclick = e => { const b = e.target.closest("button"); if (b) { S.uday = +b.dataset.i; drawUK(); } };
+}
+
 // ---------- blocking: patterns ----------
 const PT = [                                             // what each pattern looks like and how to spot it
   ["A large high sits over or just north-west of Scotland and steers Atlantic lows around it.", "Red centred on Scotland, with isobars wide apart over Britain.", "This is the one to hope for. It raises the odds of a good day by half or more in most areas, though Skye and the southern isles gain less. It's no guarantee: sinking air traps moisture underneath, so you can get sunshine above a sea of cloud, or days of grey murk with the tops just inside it. In winter, a good day is still less likely than not in most areas."],
@@ -790,7 +843,7 @@ function drawSeasons() {
 }
 
 // ---------- start ----------
-const VIEWS = { outlook: () => { headline(); drawOutlook(); drawExtended(); }, short: drawShort, munros: drawList, corbetts: drawList, valleys: drawValleys, longrange: drawLongRange, blocking: drawBlocking, seasons: drawSeasons };
+const VIEWS = { outlook: () => { headline(); drawOutlook(); drawExtended(); }, short: drawShort, munros: drawList, corbetts: drawList, valleys: drawValleys, uk: drawUK, longrange: drawLongRange, blocking: drawBlocking, seasons: drawSeasons };
 function show(tab) {
   S.tab = tab;
   document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === tab));
@@ -807,7 +860,7 @@ async function start() {
   const get = getData;
   try { [D.meta, D.short, D.outlook, D.blocking, D.history] = await Promise.all(["meta", "short", "outlook", "blocking", "history"].map(get)); }
   catch { $("stale").hidden = false; $("stale").textContent = "The forecast data didn't load. Check your connection and reload the page."; return; }
-  [D.climate, D.patterns, D.spells, D.far, D.farTest, D.farHistory, D.valleys, D.snow] = await Promise.all(["climate", "patterns", "spells", "longrange", "longrange_test", "longrange_history", "valleys", "snow"].map(f => get(f).catch(() => null)));
+  [D.climate, D.patterns, D.spells, D.far, D.farTest, D.farHistory, D.valleys, D.snow, D.uk, D.ukAreas] = await Promise.all(["climate", "patterns", "spells", "longrange", "longrange_test", "longrange_history", "valleys", "snow", "uk", "uk_areas"].map(f => get(f).catch(() => null)));
   const made = new Date(D.meta.generated), age = (Date.now() - made) / 36e5;
   $("updated").textContent = "Updated " + made.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   if (age > 30) { $("stale").hidden = false; $("stale").textContent = `This forecast is ${Math.round(age)} hours old, so the update may have stopped. Don't rely on the short-range view.`; }

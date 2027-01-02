@@ -18,6 +18,7 @@
     <button role="tab" data-tab="munros">Munros</button>
     <button role="tab" data-tab="corbetts">Corbetts</button>
     <button role="tab" data-tab="valleys">Valleys</button>
+    <button role="tab" data-tab="uk">UK weather</button>
     <button role="tab" data-tab="longrange">Long range forecaster</button>
     <button role="tab" data-tab="blocking">Blocking highs</button>
     <button role="tab" data-tab="seasons">Seasons</button>
@@ -106,6 +107,25 @@
     </details>
   </section>
 
+  <section id="uk" role="tabpanel" hidden>
+    <div id="uhead" class="headline"></div>
+    <div class="seg days" id="udays"></div>
+    <div class="split">
+      <div class="card"><div class="cardhead"><h2>UK weather</h2><div class="seg" id="umetric"></div></div>
+        <div id="umap" class="map tall"></div><div id="ulegend"></div></div>
+      <div class="stacked"><div class="card"><h2 id="ugridTitle"></h2><p class="sub">Regions average their areas. Choose one for detail, or an area on the map.</p><div id="ugrid" class="scroll"></div></div>
+        <div class="card" id="uarea"></div></div>
+    </div>
+    <details class="card"><summary>How this works</summary>
+      <p>This tab is for ordinary days out at low level, anywhere in the UK. <strong>The ratings here are not hill ratings.</strong> A Good day in Cumbria on this map can still be a Write-off on Scafell Pike, so use the other tabs for hills.</p>
+      <p><strong>The rating</strong> uses rain in daylight, the share of daylight with sunshine, and the strongest gust in daylight. Temperature is shown but doesn't count. The limits are our own judgement.</p>
+      <div class="scroll"><table class="hours"><thead><tr><th></th><th>Daytime rain</th><th>Sunshine</th><th>Gusts</th></tr></thead><tbody><tr><td>Excellent</td><td>under 1 mm</td><td>50% or more</td><td>under 35 mph</td></tr><tr><td>Good</td><td>under 1 mm</td><td>25% or more</td><td>under 45 mph</td></tr><tr><td>Passable</td><td>under 5 mm</td><td>any</td><td>under 55 mph</td></tr><tr><td>Write-off</td><td>5 mm or more</td><td>any</td><td>or 55 mph or more</td></tr></tbody></table></div>
+      <p>So a dry but grey day is Passable, which is common in winter. Forecast thunder caps a day at Passable.</p>
+      <p><strong>Two forecasts are pooled.</strong> Days 1 to 6 combine one detailed forecast (Met Office models for the UK) with 51 coarser runs of the European model. The detailed one carries 80% of the weight today, falling to 20% on day 6. Days 7 to 10 use the 51 runs alone. The rating is the middle of all those possibilities, so late in the period, look at the chance of Good or better rather than the letter.</p>
+      <p><strong>Areas</strong> are the official statistical regions (ITL2), with London as one. Each is represented by its largest towns at least 50 km apart, 85 in all. Big or hilly areas vary more than one rating can show, above all the Highlands and Islands.</p>
+      <p><strong>Limits.</strong> Sunshine is corrected to match Met Office recorders. Rain and gusts are shown as forecast. These ratings haven't been checked against past weather.</p>
+    </details>
+  </section>
   <section id="longrange" role="tabpanel" hidden>
     <div id="lhead" class="headline"></div>
     <div class="card"><h2>Chance that a fine block starts on each day</h2>
@@ -200,7 +220,7 @@
     </details>
   </section>
 </main>
-<footer>Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), adapted, from ECMWF and other national weather services. Climatology contains modified Copernicus Climate Change Service information (ERA5). Long range forecaster uses ECMWF IFS and AIFS ensemble forecasts and NOAA GEFS forecasts, from archives by <a href="https://dynamical.org/">dynamical.org</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), adapted. Past forecasts © European Centre for Medium-Range Weather Forecasts (ECMWF), from the TIGGE archive via WeatherBench 2, adapted, <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>. ECMWF accepts no liability for errors or omissions in its data. Mountain station reports from NOAA's Integrated Surface Database. Sunshine records contain public sector information from the Met Office, licensed under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence v3.0</a>. We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS). Hills from the <a href="https://www.hill-bagging.co.uk/dobih">Database of British and Irish Hills</a> v18.6 (CC BY 4.0). Towns and villages from <a href="https://www.geonames.org/">GeoNames</a> (CC BY 4.0). Ground heights from <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles</a> by Mapzen: United Kingdom terrain data © Environment Agency copyright and/or database right 2015, all rights reserved; produced using Copernicus data and information funded by the European Union (EU-DEM layers); SRTM and GMTED2010 courtesy of the U.S. Geological Survey; ETOPO1 from NOAA. Snow estimate tested against U.S. National Ice Center (2008), <a href="https://doi.org/10.7265/N52R3PMC">IMS Daily Northern Hemisphere Snow and Ice Analysis</a>, NSIDC. A planning aid, not a safety forecast.</footer>
+<footer>Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), adapted, from ECMWF and other national weather services. Climatology contains modified Copernicus Climate Change Service information (ERA5). Long range forecaster uses ECMWF IFS and AIFS ensemble forecasts and NOAA GEFS forecasts, from archives by <a href="https://dynamical.org/">dynamical.org</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), adapted. Past forecasts © European Centre for Medium-Range Weather Forecasts (ECMWF), from the TIGGE archive via WeatherBench 2, adapted, <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>. ECMWF accepts no liability for errors or omissions in its data. Mountain station reports from NOAA's Integrated Surface Database. Sunshine records contain public sector information from the Met Office, licensed under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence v3.0</a>. We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS). Hills from the <a href="https://www.hill-bagging.co.uk/dobih">Database of British and Irish Hills</a> v18.6 (CC BY 4.0). Towns and villages from <a href="https://www.geonames.org/">GeoNames</a> (CC BY 4.0). UK areas: Office for National Statistics, licensed under the Open Government Licence v3.0. Contains OS data © Crown copyright and database right 2022. Ground heights from <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles</a> by Mapzen: United Kingdom terrain data © Environment Agency copyright and/or database right 2015, all rights reserved; produced using Copernicus data and information funded by the European Union (EU-DEM layers); SRTM and GMTED2010 courtesy of the U.S. Geological Survey; ETOPO1 from NOAA. Snow estimate tested against U.S. National Ice Center (2008), <a href="https://doi.org/10.7265/N52R3PMC">IMS Daily Northern Hemisphere Snow and Ice Analysis</a>, NSIDC. A planning aid, not a safety forecast.</footer>
 <div id="tip" role="status" hidden></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script src="app.js"></script>

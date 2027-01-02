@@ -52,6 +52,7 @@ table.heat{border-collapse:separate;border-spacing:2px;width:100%;font-size:12px
 .facts b{display:block;font-size:22px;font-weight:650;letter-spacing:-.01em}.facts span{font-size:13px;color:var(--ink2);display:block;line-height:1.35}
 .charts{display:grid;grid-template-columns:1fr 1fr;gap:4px 28px}.charts>*{min-width:0}
 .hdays{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:12px 0}
+.hdays.ten{grid-template-columns:repeat(5,1fr)}
 .hdays button{border:1px solid var(--line);background:none;color:inherit;font:inherit;font-size:12px;border-radius:8px;padding:7px 2px;cursor:pointer;line-height:1.35}
 .hdays button[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
 .tier{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;font-weight:700;font-size:12px;margin:3px auto}
